@@ -19,7 +19,7 @@ variables:
   SLOW_SECONDS: "300"
   FAIL_JOB: ""                               # this job fails on purpose, after writing coverage
   FAIL_EARLY_JOB: ""                         # this job fails on purpose, before writing coverage
-  FAKE_LOG_JOB: "MergeQueueStatsTest"        # this job prints FAKE_PERCENT in its log; its XML stays real
+  FAKE_LOG_JOB: ""                           # this job prints FAKE_PERCENT in its log; its XML stays real
   FAKE_PERCENT: "11.1"
 
 test:
