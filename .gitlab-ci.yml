@@ -15,9 +15,10 @@ workflow:
 
 # Switches for coverage experiments. Set a job name (a TESTS value below) to turn one on.
 variables:
-  SLOW_JOB: ""                        # this job waits SLOW_SECONDS before running tests
+  SLOW_JOB: ""                               # this job waits SLOW_SECONDS before running tests
   SLOW_SECONDS: "300"
-  FAIL_JOB: "MergeRetryServiceTest" # this job fails on purpose, after uploading coverage
+  FAIL_JOB: ""                               # this job fails on purpose, after writing coverage
+  FAIL_EARLY_JOB: "MergeRetryServiceTest"    # this job fails on purpose, before writing coverage
 
 test:
   stage: test
@@ -36,6 +37,11 @@ test:
     paths:
       - .m2/repository
   script:
+    - |
+      if [ "$TESTS" = "$FAIL_EARLY_JOB" ]; then
+        echo "Experiment: failing this job on purpose before any tests or coverage"
+        exit 1
+      fi
     - |
       if [ "$TESTS" = "$SLOW_JOB" ]; then
         echo "Experiment: waiting $SLOW_SECONDS seconds before running tests"
