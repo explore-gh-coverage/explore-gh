@@ -7,6 +7,13 @@ stages:
 test:
   stage: test
   image: maven:3-eclipse-temurin-21
+  # Run 3 copies of this job at the same time, one test class each.
+  # Each copy uploads its own coverage, so we can see how GitLab combines them.
+  parallel:
+    matrix:
+      - TESTS: MergeRetryServiceTest
+      - TESTS: MergeQueueStatsTest
+      - TESTS: FlakyNetworkTest
   variables:
     # Keep downloaded Maven packages inside the project so the cache can save them.
     MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -17,7 +24,8 @@ test:
   script:
     # Keep going when a test fails, so JaCoCo still writes jacoco.xml.
     # The last step below fails the job if any test failed.
-    - mvn -B verify -Dmaven.test.failure.ignore=true
+    # -Dtest runs only this job's test class.
+    - mvn -B verify -Dmaven.test.failure.ignore=true -Dtest="$TESTS"
     # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
     # The "|" block keeps YAML from reading the ": " inside the command as a key.
     - |
