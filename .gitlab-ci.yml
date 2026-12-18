@@ -19,6 +19,8 @@ variables:
   SLOW_SECONDS: "300"
   FAIL_JOB: ""                               # this job fails on purpose, after writing coverage
   FAIL_EARLY_JOB: ""                         # this job fails on purpose, before writing coverage
+  FAKE_LOG_JOB: "MergeQueueStatsTest"        # this job prints FAKE_PERCENT in its log; its XML stays real
+  FAKE_PERCENT: "11.1"
 
 test:
   stage: test
@@ -54,7 +56,12 @@ test:
     # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
     # The "|" block keeps YAML from reading the ": " inside the command as a key.
     - |
-      awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
+      if [ "$TESTS" = "$FAKE_LOG_JOB" ]; then
+        echo "Experiment: printing a fake value; the real one is in jacoco.xml"
+        echo "Line coverage: $FAKE_PERCENT%"
+      else
+        awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
+      fi
     # Fail the job if any test class reported a failure or an error.
     - |
       if grep -qE '(failures|errors)="[1-9]' target/surefire-reports/TEST-*.xml; then
