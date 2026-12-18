@@ -15,11 +15,19 @@ test:
     paths:
       - .m2/repository
   script:
-    - mvn -B verify
+    # Keep going when a test fails, so JaCoCo still writes jacoco.xml.
+    # The last step below fails the job if any test failed.
+    - mvn -B verify -Dmaven.test.failure.ignore=true
     # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
     # The "|" block keeps YAML from reading the ": " inside the command as a key.
     - |
       awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
+    # Fail the job if any test class reported a failure or an error.
+    - |
+      if grep -qE '(failures|errors)="[1-9]' target/surefire-reports/TEST-*.xml; then
+        echo "Some tests failed. See the Tests tab of the pipeline."
+        exit 1
+      fi
   coverage: '/Line coverage: (\d+\.\d+)%/'
   artifacts:
     when: always
