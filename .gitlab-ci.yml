@@ -1,0 +1,32 @@
+# GitLab CI: build, run tests, and show coverage on merge requests.
+# - Diff marks: GitLab reads jacoco.xml and marks covered / uncovered lines in the MR diff.
+# - Percentage: GitLab reads the "Line coverage: NN.N%" line from the job log.
+stages:
+  - test
+
+test:
+  stage: test
+  image: maven:3-eclipse-temurin-21
+  variables:
+    # Keep downloaded Maven packages inside the project so the cache can save them.
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key: maven
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B verify
+    # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
+    - awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
+  coverage: '/Line coverage: (\d+\.\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      # Line-by-line marks in the MR diff.
+      coverage_report:
+        coverage_format: jacoco
+        path: target/site/jacoco/jacoco.xml
+      # Test results in the MR widget and pipeline "Tests" tab.
+      junit: target/surefire-reports/TEST-*.xml
+    paths:
+      - target/site/jacoco/
