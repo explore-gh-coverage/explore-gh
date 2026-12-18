@@ -17,7 +17,9 @@ test:
   script:
     - mvn -B verify
     # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
-    - awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
+    # The "|" block keeps YAML from reading the ": " inside the command as a key.
+    - |
+      awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
   coverage: '/Line coverage: (\d+\.\d+)%/'
   artifacts:
     when: always
