@@ -15,9 +15,9 @@ workflow:
 
 # Switches for coverage experiments. Set a job name (a TESTS value below) to turn one on.
 variables:
-  SLOW_JOB: "MergeQueueStatsTest"   # this job waits SLOW_SECONDS before running tests
+  SLOW_JOB: ""                        # this job waits SLOW_SECONDS before running tests
   SLOW_SECONDS: "300"
-  FAIL_JOB: ""                      # this job fails on purpose, after uploading coverage
+  FAIL_JOB: "MergeRetryServiceTest" # this job fails on purpose, after uploading coverage
 
 test:
   stage: test
