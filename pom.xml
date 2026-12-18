@@ -4,11 +4,18 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
+  <!-- Parent of the 2 modules. Each module builds, tests and writes its own JaCoCo report. -->
   <groupId>com.example</groupId>
   <artifactId>coverage-playground</artifactId>
   <version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
   <name>coverage-playground</name>
-  <description>Small Java project to explore code coverage on GitHub and Codecov.</description>
+  <description>Small Java project to explore code coverage on GitHub, GitLab and Codecov.</description>
+
+  <modules>
+    <module>retry</module>
+    <module>stats</module>
+  </modules>
 
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
@@ -34,7 +41,7 @@
         <version>3.5.2</version>
       </plugin>
 
-      <!-- JaCoCo records which lines the tests run, then writes target/site/jacoco/jacoco.xml -->
+      <!-- JaCoCo records which lines the tests run, then writes <module>/target/site/jacoco/jacoco.xml -->
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>

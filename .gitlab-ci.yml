@@ -1,8 +1,9 @@
-# GitLab CI: build, run tests, and show coverage on merge requests.
-# - Diff marks: GitLab reads each job's jacoco.xml and marks covered / uncovered lines in the MR diff.
-# - Percentage: GitLab reads the "Line coverage: NN.N%" line from each job log, then averages the jobs.
+# GitLab CI, Q4 variant A: one child pipeline per module.
+# Each module (retry, stats) has its own pipeline file and runs only its own tests,
+# and only when files in that module change.
+# GitLab docs say: child pipelines' coverage % is not recorded, but their diff marks are.
 stages:
-  - test
+  - modules
 
 # Run one pipeline per push: a merge request pipeline when an MR is open,
 # otherwise a branch pipeline. This avoids two pipelines for the same commit.
@@ -13,76 +14,23 @@ workflow:
       when: never
     - if: $CI_COMMIT_BRANCH
 
-# Switches for coverage experiments. Set a job's TESTS value (below) to turn one on.
-variables:
-  SLOW_JOB: ""                               # this job waits SLOW_SECONDS before running tests
-  SLOW_SECONDS: "300"
-  FAIL_JOB: ""                               # this job fails on purpose, after writing coverage
-  FAIL_EARLY_JOB: ""                         # this job fails on purpose, before writing coverage
-  FAKE_LOG_JOB: ""                           # this job prints FAKE_PERCENT in its log; its XML stays real
-  FAKE_PERCENT: "11.1"
+retry:
+  stage: modules
+  trigger:
+    include: retry/.gitlab-ci.yml
+    # The parent job waits for the child pipeline and takes its status.
+    strategy: depend
+  rules:
+    - changes:
+        - retry/**/*
+        - pom.xml
 
-test:
-  stage: test
-  image: maven:3-eclipse-temurin-21
-  # Run 3 copies of this job at the same time, each with some of the tests.
-  # Each copy uploads its own coverage. GitLab averages the 3 job %s (no merge).
-  parallel:
-    matrix:
-      - TESTS: "MergeRetryServiceTest#retriesWhenFailureIsRetryable+doesNotRetryMergeConflicts+withFailureAddsAnAttempt"
-      - TESTS: "MergeRetryServiceTest#backoff*+nextAttemptIsNowPlusBackoff"
-      - TESTS: "MergeQueueStatsTest"
-  variables:
-    # Keep downloaded Maven packages inside the project so the cache can save them.
-    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  cache:
-    key: maven
-    paths:
-      - .m2/repository
-  script:
-    - |
-      if [ "$TESTS" = "$FAIL_EARLY_JOB" ]; then
-        echo "Experiment: failing this job on purpose before any tests or coverage"
-        exit 1
-      fi
-    - |
-      if [ "$TESTS" = "$SLOW_JOB" ]; then
-        echo "Experiment: waiting $SLOW_SECONDS seconds before running tests"
-        sleep "$SLOW_SECONDS"
-      fi
-    # Keep going when a test fails, so JaCoCo still writes jacoco.xml.
-    # -Dtest runs only this job's tests (a class, or Class#method1+method2).
-    - mvn -B verify -Dmaven.test.failure.ignore=true -Dtest="$TESTS"
-    # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
-    # The "|" block keeps YAML from reading the ": " inside the command as a key.
-    - |
-      if [ "$TESTS" = "$FAKE_LOG_JOB" ]; then
-        echo "Experiment: printing a fake value; the real one is in jacoco.xml"
-        echo "Line coverage: $FAKE_PERCENT%"
-      else
-        awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' target/site/jacoco/jacoco.csv
-      fi
-    # Fail the job if any test class reported a failure or an error.
-    - |
-      if grep -qE '(failures|errors)="[1-9]' target/surefire-reports/TEST-*.xml; then
-        echo "Some tests failed. See the Tests tab of the pipeline."
-        exit 1
-      fi
-    - |
-      if [ "$TESTS" = "$FAIL_JOB" ]; then
-        echo "Experiment: failing this job on purpose (coverage was already written)"
-        exit 1
-      fi
-  coverage: '/Line coverage: (\d+\.\d+)%/'
-  artifacts:
-    when: always
-    reports:
-      # Line-by-line marks in the MR diff.
-      coverage_report:
-        coverage_format: jacoco
-        path: target/site/jacoco/jacoco.xml
-      # Test results in the MR widget and pipeline "Tests" tab.
-      junit: target/surefire-reports/TEST-*.xml
-    paths:
-      # The full JaCoCo report (xml, csv, html), downloadable from each job.
-      - target/site/jacoco/
+stats:
+  stage: modules
+  trigger:
+    include: stats/.gitlab-ci.yml
+    strategy: depend
+  rules:
+    - changes:
+        - stats/**/*
+        - pom.xml

@@ -1,0 +1,31 @@
+# Child pipeline for the retry module: runs only the retry module's tests.
+test-retry:
+  image: maven:3-eclipse-temurin-21
+  variables:
+    MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  cache:
+    key: maven
+    paths:
+      - .m2/repository
+  script:
+    # Keep going when a test fails, so JaCoCo still writes jacoco.xml.
+    - mvn -B verify -pl retry -am -Dmaven.test.failure.ignore=true
+    # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
+    - |
+      awk -F, 'NR>1 {missed+=$8; covered+=$9} END {printf "Line coverage: %.1f%%\n", covered/(missed+covered)*100}' retry/target/site/jacoco/jacoco.csv
+    # Fail the job if any test failed.
+    - |
+      if grep -qE '(failures|errors)="[1-9]' retry/target/surefire-reports/TEST-*.xml; then
+        echo "Some tests failed. See the Tests tab of the pipeline."
+        exit 1
+      fi
+  coverage: '/Line coverage: (\d+\.\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      coverage_report:
+        coverage_format: jacoco
+        path: retry/target/site/jacoco/jacoco.xml
+      junit: retry/target/surefire-reports/TEST-*.xml
+    paths:
+      - retry/target/site/jacoco/
