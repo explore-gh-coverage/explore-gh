@@ -1,6 +1,10 @@
 # Child pipeline for the retry module: runs only the retry module's tests.
 test-retry:
   image: maven:3-eclipse-temurin-21
+  # Child pipeline jobs need rules to run when an MR pipeline starts them.
+  # In a child pipeline, CI_PIPELINE_SOURCE is always "parent_pipeline" (GitLab docs: downstream pipelines).
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
   variables:
     MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
   cache:
