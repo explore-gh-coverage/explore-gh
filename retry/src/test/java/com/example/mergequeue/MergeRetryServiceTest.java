@@ -45,4 +45,9 @@ class MergeRetryServiceTest {
         assertEquals(1, pr.attempts());
         assertEquals(FailureReason.TIMEOUT, pr.failureReason());
     }
+
+    @Test
+    void backoffIsCappedAtTenMinutes() {
+        assertEquals(Duration.ofSeconds(600), service.backoffFor(new MergeQueuePr("PR-6", 6, FailureReason.NETWORK)));
+    }
 }

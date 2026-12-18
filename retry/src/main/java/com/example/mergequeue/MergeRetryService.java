@@ -8,6 +8,7 @@ import java.time.Instant;
 public class MergeRetryService {
 
     private static final int MAX_ATTEMPTS = 3;
+    private static final long MAX_BACKOFF_SECONDS = 600;
     private final Clock clock;
 
     public MergeRetryService(Clock clock) {
@@ -23,7 +24,12 @@ public class MergeRetryService {
 
     public Duration backoffFor(MergeQueuePr pr) {
         long seconds = (long) Math.pow(2, pr.attempts()) * 30;
-        return Duration.ofSeconds(seconds);
+        return Duration.ofSeconds(Math.min(seconds, MAX_BACKOFF_SECONDS));
+    }
+
+    /** True when the next failure will be the last one we retry. Not tested on purpose. */
+    public boolean isLastAttempt(MergeQueuePr pr) {
+        return pr.attempts() == MAX_ATTEMPTS - 1;
     }
 
     public Instant nextAttemptAt(MergeQueuePr pr) {
