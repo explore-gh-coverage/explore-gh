@@ -18,7 +18,7 @@ variables:
   SLOW_JOB: ""                               # this job waits SLOW_SECONDS before running tests
   SLOW_SECONDS: "300"
   FAIL_JOB: ""                               # this job fails on purpose, after writing coverage
-  FAIL_EARLY_JOB: "MergeRetryServiceTest"    # this job fails on purpose, before writing coverage
+  FAIL_EARLY_JOB: ""                         # this job fails on purpose, before writing coverage
 
 test:
   stage: test
@@ -77,3 +77,12 @@ test:
       junit: target/surefire-reports/TEST-*.xml
     paths:
       - target/site/jacoco/
+
+# Experiment 4: a slow job with no tests and no coverage, in the same stage.
+# Does it change the MR "from N jobs" count, or delay the diff marks?
+hello:
+  stage: test
+  image: alpine:latest
+  script:
+    - echo "Hello world, no tests here"
+    - sleep 300
