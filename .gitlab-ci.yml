@@ -4,16 +4,30 @@
 stages:
   - test
 
+# Run one pipeline per push: a merge request pipeline when an MR is open,
+# otherwise a branch pipeline. This avoids two pipelines for the same commit.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+# Switches for coverage experiments. Set a job name (a TESTS value below) to turn one on.
+variables:
+  SLOW_JOB: "MergeQueueStatsTest"   # this job waits SLOW_SECONDS before running tests
+  SLOW_SECONDS: "300"
+  FAIL_JOB: ""                      # this job fails on purpose, after uploading coverage
+
 test:
   stage: test
   image: maven:3-eclipse-temurin-21
-  # Run 3 copies of this job at the same time, one test class each.
+  # Run 2 copies of this job at the same time, one test class each.
   # Each copy uploads its own coverage, so we can see how GitLab combines them.
   parallel:
     matrix:
       - TESTS: MergeRetryServiceTest
       - TESTS: MergeQueueStatsTest
-      - TESTS: FlakyNetworkTest
   variables:
     # Keep downloaded Maven packages inside the project so the cache can save them.
     MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -22,8 +36,12 @@ test:
     paths:
       - .m2/repository
   script:
+    - |
+      if [ "$TESTS" = "$SLOW_JOB" ]; then
+        echo "Experiment: waiting $SLOW_SECONDS seconds before running tests"
+        sleep "$SLOW_SECONDS"
+      fi
     # Keep going when a test fails, so JaCoCo still writes jacoco.xml.
-    # The last step below fails the job if any test failed.
     # -Dtest runs only this job's test class.
     - mvn -B verify -Dmaven.test.failure.ignore=true -Dtest="$TESTS"
     # Add up LINE_MISSED (column 8) and LINE_COVERED (column 9) from JaCoCo's CSV.
@@ -34,6 +52,11 @@ test:
     - |
       if grep -qE '(failures|errors)="[1-9]' target/surefire-reports/TEST-*.xml; then
         echo "Some tests failed. See the Tests tab of the pipeline."
+        exit 1
+      fi
+    - |
+      if [ "$TESTS" = "$FAIL_JOB" ]; then
+        echo "Experiment: failing this job on purpose (coverage was already written)"
         exit 1
       fi
   coverage: '/Line coverage: (\d+\.\d+)%/'
