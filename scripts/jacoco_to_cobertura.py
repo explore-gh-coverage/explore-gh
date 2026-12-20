@@ -8,8 +8,9 @@ so they match the files in a pull request.
 Usage:
   python3 scripts/jacoco_to_cobertura.py <jacoco.xml> <source-dir> <output.xml> [--fake-line-rate 0.111]
 
---fake-line-rate writes a wrong `line-rate` on the root element only (experiment Q-b:
-does GitHub trust line-rate, or recount the <line> rows?).
+--fake-line-rate (experiment Q-b) writes wrong summary numbers: `line-rate` on the root,
+every package and every class, plus the root's `lines-covered` / `lines-valid` (1 / 9 for 0.111).
+The <line hits> rows stay real. Question: does GitHub trust the summary, or recount the rows?
 """
 import argparse
 import xml.etree.ElementTree as ET
@@ -47,12 +48,19 @@ def main():
     def rate(covered, valid):
         return f"{covered / valid:.4f}" if valid else "0"
 
-    root_rate = f"{args.fake_line_rate:.4f}" if args.fake_line_rate is not None else rate(total_covered, total_valid)
+    fake = args.fake_line_rate
+
+    def summary_rate(covered, valid):
+        # The rate written into the file: fake if asked, else the real one.
+        return f"{fake:.4f}" if fake is not None else rate(covered, valid)
+
+    root_rate = summary_rate(total_covered, total_valid)
+    root_covered, root_valid = (1, 9) if fake is not None else (total_covered, total_valid)
     coverage = ET.Element("coverage", {
         "line-rate": root_rate,
         "branch-rate": "0",
-        "lines-covered": str(total_covered),
-        "lines-valid": str(total_valid),
+        "lines-covered": str(root_covered),
+        "lines-valid": str(root_valid),
         "branches-covered": "0",
         "branches-valid": "0",
         "complexity": "0",
@@ -66,13 +74,13 @@ def main():
         package_valid = sum(c[3] for c in classes_out)
         package_covered = sum(c[4] for c in classes_out)
         package_el = ET.SubElement(packages, "package", {
-            "name": package_name, "line-rate": rate(package_covered, package_valid),
+            "name": package_name, "line-rate": summary_rate(package_covered, package_valid),
             "branch-rate": "0", "complexity": "0"})
         classes = ET.SubElement(package_el, "classes")
         for class_name, filename, lines, valid, covered in classes_out:
             class_el = ET.SubElement(classes, "class", {
                 "name": class_name.removesuffix(".java"), "filename": filename,
-                "line-rate": rate(covered, valid), "branch-rate": "0", "complexity": "0"})
+                "line-rate": summary_rate(covered, valid), "branch-rate": "0", "complexity": "0"})
             ET.SubElement(class_el, "methods")
             lines_el = ET.SubElement(class_el, "lines")
             for number, hits in lines:
