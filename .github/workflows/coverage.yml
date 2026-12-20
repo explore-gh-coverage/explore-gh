@@ -1,7 +1,7 @@
 # GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
 # Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
 # (GitHub accepts Cobertura only), and uploads it with its own label.
-# Question: does the PR % merge the 2 uploads (union of lines) or average them?
+# Q-a3 (this branch): both jobs upload with the SAME label "all". Merged, averaged, or replaced?
 name: Coverage
 
 on:
@@ -37,7 +37,7 @@ jobs:
         with:
           file: retry-cobertura.xml
           language: Java
-          label: retry
+          label: all   # Q-a3: same label as test-stats
 
   test-stats:
     runs-on: ubuntu-latest
@@ -63,4 +63,4 @@ jobs:
         with:
           file: stats-cobertura.xml
           language: Java
-          label: stats
+          label: all   # Q-a3: same label as test-retry
