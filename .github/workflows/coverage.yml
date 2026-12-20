@@ -1,7 +1,7 @@
 # GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
 # Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
 # (GitHub accepts Cobertura only), and uploads it with its own label.
-# Q-a3 (this branch): both jobs upload with the SAME label "all". Merged, averaged, or replaced?
+# Q-a2 (this branch): test-stats does not run on PRs, so only the "retry" label is uploaded for the PR.
 name: Coverage
 
 on:
@@ -37,9 +37,11 @@ jobs:
         with:
           file: retry-cobertura.xml
           language: Java
-          label: all   # Q-a3: same label as test-stats
+          label: retry
 
   test-stats:
+    # Q-a2: skip on pull requests, as if stats didn't change. Only main uploads the "stats" label.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -63,4 +65,4 @@ jobs:
         with:
           file: stats-cobertura.xml
           language: Java
-          label: all   # Q-a3: same label as test-retry
+          label: stats
