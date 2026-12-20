@@ -1,7 +1,8 @@
 # GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
 # Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
 # (GitHub accepts Cobertura only), and uploads it with its own label.
-# Q-a2 (this branch): test-stats does not run on PRs, so only the "retry" label is uploaded for the PR.
+# Q-b (this branch): retry's Cobertura file has faked summary numbers (line-rate 0.111); its line rows are real.
+# Q-a2 setup kept: test-stats does not run on PRs, so only the "retry" label is uploaded for the PR.
 name: Coverage
 
 on:
@@ -31,7 +32,7 @@ jobs:
         run: mvn -B verify -pl retry -am
 
       - name: Convert JaCoCo to Cobertura
-        run: python3 scripts/jacoco_to_cobertura.py retry/target/site/jacoco/jacoco.xml retry/src/main/java retry-cobertura.xml
+        run: python3 scripts/jacoco_to_cobertura.py retry/target/site/jacoco/jacoco.xml retry/src/main/java retry-cobertura.xml --fake-line-rate 0.111
 
       - uses: actions/upload-code-coverage@v1
         with:
