@@ -1,0 +1,66 @@
+# GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
+# Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
+# (GitHub accepts Cobertura only), and uploads it with its own label.
+# Question: does the PR % merge the 2 uploads (union of lines) or average them?
+name: Coverage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  code-quality: write   # needed by actions/upload-code-coverage
+
+jobs:
+  test-retry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Test the retry module (writes retry/target/site/jacoco/jacoco.xml)
+        run: mvn -B verify -pl retry -am
+
+      - name: Convert JaCoCo to Cobertura
+        run: python3 scripts/jacoco_to_cobertura.py retry/target/site/jacoco/jacoco.xml retry/src/main/java retry-cobertura.xml
+
+      - uses: actions/upload-code-coverage@v1
+        with:
+          file: retry-cobertura.xml
+          language: Java
+          label: retry
+
+  test-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # stats needs the retry module, so build both (-am), but run only the stats tests (-Dtest).
+      - name: Test the stats module (writes stats/target/site/jacoco/jacoco.xml)
+        run: mvn -B verify -pl stats -am -Dtest='MergeQueueStats*Test' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Convert JaCoCo to Cobertura
+        run: python3 scripts/jacoco_to_cobertura.py stats/target/site/jacoco/jacoco.xml stats/src/main/java stats-cobertura.xml
+
+      - uses: actions/upload-code-coverage@v1
+        with:
+          file: stats-cobertura.xml
+          language: Java
+          label: stats
