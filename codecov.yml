@@ -18,7 +18,8 @@ flag_management:
     - name: stats
       paths:
         - stats/
-      carryforward: true
+      # Case 2 test: off, so stats' last coverage is NOT reused when stats doesn't upload.
+      carryforward: false
 
 # Explicit statuses, in the format of the docs' per-flag examples (coverage.status.<type>.<name>.flags).
 # Test: flag_management alone gave only patch checks, never project checks.
