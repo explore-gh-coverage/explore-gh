@@ -1,16 +1,14 @@
-# GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
-# Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
-# (GitHub accepts Cobertura only), and uploads it with its own label.
-# Each job also uploads its JaCoCo XML to Codecov with its own flag (retry, stats).
-# Q-b (this branch): retry's Cobertura file has faked summary numbers (line-rate 0.111); its line rows are real.
-#   This affects only the GitHub upload; Codecov gets the real JaCoCo XML.
-# Q-a2 setup kept: test-stats does not run on PRs, so only "retry" uploads for the PR
-#   (GitHub label and Codecov flag). Codecov should carry "stats" forward from main.
+# Overlap experiment (branch codecov-overlap): the retry tests are split across 2 jobs.
+# Both jobs cover the SAME files (retry/...), each uploads its own report with its own flag:
+#   retry-a: retriesWhenFailureIsRetryable + doesNotRetryMergeConflicts + withFailureAddsAnAttempt
+#   retry-b: backoffIsCappedAtTenMinutes (each part covers lines the other misses)
+# Question: for a line covered in one upload and missed in the other, does Codecov count it
+# as covered (union)? Also uploads to GitHub Code Quality, each job with its own label.
 name: Coverage
 
 on:
   push:
-    branches: [main]
+    branches: [main, codecov-overlap]
   pull_request:
 
 permissions:
@@ -19,6 +17,13 @@ permissions:
 
 jobs:
   test-retry:
+    strategy:
+      matrix:
+        include:
+          - part: retry-a
+            tests: "MergeRetryServiceTest#retriesWhenFailureIsRetryable+doesNotRetryMergeConflicts+withFailureAddsAnAttempt"
+          - part: retry-b
+            tests: "MergeRetryServiceTest#backoffIsCappedAtTenMinutes"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -31,29 +36,27 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Test the retry module (writes retry/target/site/jacoco/jacoco.xml)
-        run: mvn -B verify -pl retry -am
+      - name: Test part of the retry module (writes retry/target/site/jacoco/jacoco.xml)
+        run: mvn -B verify -pl retry -am -Dtest='${{ matrix.tests }}'
 
       - name: Convert JaCoCo to Cobertura
-        run: python3 scripts/jacoco_to_cobertura.py retry/target/site/jacoco/jacoco.xml retry/src/main/java retry-cobertura.xml --fake-line-rate 0.111
+        run: python3 scripts/jacoco_to_cobertura.py retry/target/site/jacoco/jacoco.xml retry/src/main/java retry-cobertura.xml
 
       - uses: actions/upload-code-coverage@v1
         with:
           file: retry-cobertura.xml
           language: Java
-          label: retry
+          label: ${{ matrix.part }}
 
-      # Codecov reads JaCoCo XML directly. One flag per upload (codecov.yml maps flags to paths).
+      # Codecov reads JaCoCo XML directly. One flag per upload.
       - uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: retry/target/site/jacoco/jacoco.xml
-          flags: retry
+          flags: ${{ matrix.part }}
           fail_ci_if_error: true
 
   test-stats:
-    # Q-a2: skip on pull requests, as if stats didn't change. Only main uploads the "stats" label.
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

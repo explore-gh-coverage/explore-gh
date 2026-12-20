@@ -14,7 +14,17 @@ flag_management:
     - name: retry
       paths:
         - retry/
-      carryforward: true
+      # Off on the codecov-overlap branch, so main's retry data isn't carried into this test.
+      carryforward: false
+    # Overlap experiment: 2 uploads that both cover retry/ files.
+    - name: retry-a
+      paths:
+        - retry/
+      carryforward: false
+    - name: retry-b
+      paths:
+        - retry/
+      carryforward: false
     - name: stats
       paths:
         - stats/
