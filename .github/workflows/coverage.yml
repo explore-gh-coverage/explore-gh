@@ -1,7 +1,7 @@
 # GitHub native code coverage (Code Quality), experiment Q-a: several uploads per commit.
 # Each module job runs its own tests, converts JaCoCo XML to Cobertura XML
 # (GitHub accepts Cobertura only), and uploads it with its own label.
-# Question: does the PR % merge the 2 uploads (union of lines) or average them?
+# Each job also uploads its JaCoCo XML to Codecov with its own flag (retry, stats).
 name: Coverage
 
 on:
@@ -39,6 +39,14 @@ jobs:
           language: Java
           label: retry
 
+      # Codecov reads JaCoCo XML directly. One flag per upload (codecov.yml maps flags to paths).
+      - uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: retry/target/site/jacoco/jacoco.xml
+          flags: retry
+          fail_ci_if_error: true
+
   test-stats:
     runs-on: ubuntu-latest
     steps:
@@ -64,3 +72,10 @@ jobs:
           file: stats-cobertura.xml
           language: Java
           label: stats
+
+      - uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: stats/target/site/jacoco/jacoco.xml
+          flags: stats
+          fail_ci_if_error: true
