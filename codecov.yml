@@ -1,0 +1,26 @@
+# Codecov multi-module setup: one flag per module (retry, stats).
+# Each module's CI job uploads its own JaCoCo report with its own flag.
+# carryforward: if a module's job doesn't upload on a commit, Codecov reuses that
+# module's last uploaded coverage (docs: carryforward flags).
+flag_management:
+  default_rules:
+    carryforward: true
+    statuses:
+      - type: project
+        target: auto     # compare against the base commit
+      - type: patch
+        target: 80%
+  individual_flags:
+    - name: retry
+      paths:
+        - retry/
+      carryforward: true
+    - name: stats
+      paths:
+        - stats/
+      carryforward: true
+
+comment:
+  layout: "diff, flags, files"
+  # Show flags whose coverage was carried forward (off by default).
+  show_carryforward_flags: true
