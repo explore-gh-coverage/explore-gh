@@ -20,6 +20,33 @@ flag_management:
         - stats/
       carryforward: true
 
+# Explicit statuses, in the format of the docs' per-flag examples (coverage.status.<type>.<name>.flags).
+# Test: flag_management alone gave only patch checks, never project checks.
+coverage:
+  status:
+    project:
+      default:
+        target: auto       # overall project vs the base commit
+      retry:
+        target: auto
+        flags:
+          - retry
+      stats:
+        target: auto
+        flags:
+          - stats
+    patch:
+      default:
+        target: auto
+      retry:
+        target: 80%
+        flags:
+          - retry
+      stats:
+        target: 80%
+        flags:
+          - stats
+
 comment:
   layout: "diff, flags, files"
   # Show flags whose coverage was carried forward (off by default).
