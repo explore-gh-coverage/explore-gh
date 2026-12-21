@@ -23,7 +23,7 @@ public class MergeRetryService {
     }
 
     public Duration backoffFor(MergeQueuePr pr) {
-        long seconds = (long) Math.pow(2, pr.attempts()) * 30;
+        long seconds = (long) Math.pow(2, pr.attempts()) * 30L;
         return Duration.ofSeconds(Math.min(seconds, MAX_BACKOFF_SECONDS));
     }
 
