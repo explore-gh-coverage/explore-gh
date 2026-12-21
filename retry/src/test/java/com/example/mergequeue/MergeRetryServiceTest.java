@@ -50,4 +50,10 @@ class MergeRetryServiceTest {
     void backoffIsCappedAtTenMinutes() {
         assertEquals(Duration.ofSeconds(600), service.backoffFor(new MergeQueuePr("PR-6", 6, FailureReason.NETWORK)));
     }
+
+    @Test
+    void lastAttemptIsOneBeforeTheLimit() {
+        assertTrue(service.isLastAttempt(new MergeQueuePr("PR-7", 2, FailureReason.NETWORK)));
+        assertFalse(service.isLastAttempt(new MergeQueuePr("PR-8", 1, FailureReason.NETWORK)));
+    }
 }
