@@ -53,7 +53,6 @@ jobs:
 
   test-stats:
     # Q-a2: skip on pull requests, as if stats didn't change. Only main uploads the "stats" label.
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
